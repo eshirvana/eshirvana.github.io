@@ -100,6 +100,15 @@
     [24,   '#0a1036', '#2c3a80', '#34448a', '#151c48', '#e8edff']
   ];
 
+  /* Footer line: from this hour on, until the next one */
+  var SIGNOFF = [
+    [0,    "It's late. The pipeline will still be broken tomorrow."],
+    [5.5,  'Good light, fresh coffee, stale data.'],
+    [11,   "Harsh light. Photographers rest, pipelines don't."],
+    [16.5, "Golden hour. Please don't deploy anything."],
+    [20.5, "It's late. The pipeline will still be broken tomorrow."]
+  ];
+
   function mix(a, b, t) {
     var out = '#';
     for (var i = 1; i < 7; i += 2) {
@@ -253,6 +262,8 @@
     scene.querySelectorAll('.shade').forEach(function (el, i) {
       el.setAttribute('d', shadePath(ranges[i], g.lines[i], g.W, g.amp * (1 - 0.3 * i / N), sx));
     });
+
+    $('signoff').textContent = SIGNOFF.filter(function (s) { return s[0] <= hour; }).pop()[1];
 
     var mins = Math.round(hour * 60);
     var label = String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
