@@ -60,13 +60,17 @@ nav {
 nav a { display: flex; align-items: center; gap: 7px; text-decoration: none; padding-block: 9px; }
 nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
-.home { margin-right: auto; }
+.home { margin-right: auto; font-size: 21px; font-weight: 400; line-height: 1.3; }
+.home b { font-weight: 800; }
+.home svg { flex: none; width: 24px; height: 24px; }
+.home i { color: var(--gold); font-style: normal; font-weight: 800; }
 .intro {
   position: absolute;
   top: clamp(76px, 11vh, 120px);
   left: var(--gutter);
   right: var(--gutter);
   width: fit-content;
+  max-width: calc(100% - 2 * var(--gutter));
   max-width: calc(100% - 2 * var(--gutter));
 }
 h1 { font-size: clamp(54px, min(9vw, 15vh), 132px); line-height: .9; letter-spacing: -.035em; }
@@ -103,8 +107,11 @@ h1 { font-size: clamp(54px, min(9vw, 15vh), 132px); line-height: .9; letter-spac
 }
 
 @media (max-width: 480px) {
+  .home { font-size: 18px; }
   nav a:not(.home) { flex-direction: column; gap: 2px; padding-block: 2px; font-size: 15px; line-height: 1.3; }
 }
+
+@media (max-width: 345px) { .home svg { display: none; } }
 
 /* Scene */
 .ridge { cursor: pointer; }
@@ -175,7 +182,7 @@ footer span:first-child { font-size: 19px; font-weight: 500; }
 
 /* Mountains rise once on load, then drift apart by depth as you scroll */
 @media (prefers-reduced-motion: no-preference) {
-  .ridge { animation: rise .9s calc(var(--i) * 35ms) cubic-bezier(.2, .8, .2, 1) backwards; }
+  .ridge { animation: rise 2.2s calc(var(--i) * 90ms) cubic-bezier(.25, .6, .25, 1) backwards; }
   .settled .ridge { animation: none; }
   @keyframes rise { from { translate: 0 90px; } }
   @supports (animation-timeline: scroll()) {

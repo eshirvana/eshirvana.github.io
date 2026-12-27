@@ -319,7 +319,7 @@
     if (next !== size) { size = next; build(); }
   }
   resize();
-  setTimeout(function () { root.classList.add('settled'); }, 1500);   /* don't replay the rise on resize */
+  setTimeout(function () { root.classList.add('settled'); }, 3400);   /* don't replay the rise on resize */
   new ResizeObserver(resize).observe(scene);
   new ResizeObserver(resize).observe(intro);
 }());
