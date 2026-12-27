@@ -14,7 +14,7 @@
     var items = Array.from(el.querySelectorAll('li'));
     return {
       el: el, items: items, index: i,
-      name: el.querySelector('h3').textContent,
+      name: el.querySelector('h3').textContent.trim(),
       tools: items.map(function (li) { return li.textContent; }),
       peaks: makePeaks(items.length, i + 1)
     };
@@ -100,13 +100,20 @@
     [24,   '#0a1036', '#2c3a80', '#34448a', '#151c48', '#e8edff']
   ];
 
+  var ICON = {
+    cup: '<path d="M4 9h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v2.5M12 3v2.5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+    camera: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z"/>'
+  };
+
   /* Footer line: from this hour on, until the next one */
   var SIGNOFF = [
-    [0,    "It's late. The pipeline will still be broken tomorrow."],
-    [5.5,  'Good light, fresh coffee, stale data.'],
-    [11,   "Harsh light. Photographers rest, pipelines don't."],
-    [16.5, "Golden hour. Please don't deploy anything."],
-    [20.5, "It's late. The pipeline will still be broken tomorrow."]
+    [0,    "It's late. The pipeline will still be broken tomorrow.", 'moon'],
+    [5.5,  'Good light, fresh coffee, stale data.', 'cup'],
+    [11,   "Harsh light. Photographers rest, pipelines don't.", 'sun'],
+    [16.5, "Golden hour. Please don't deploy anything.", 'camera'],
+    [20.5, "It's late. The pipeline will still be broken tomorrow.", 'moon']
   ];
 
   function mix(a, b, t) {
@@ -116,6 +123,15 @@
       out += Math.round(x + (y - x) * t).toString(16).padStart(2, '0');
     }
     return out;
+  }
+
+  /* Black or white, whichever reads better on the colour */
+  function inkOn(hex) {
+    var lum = [0.2126, 0.7152, 0.0722].reduce(function (sum, k, i) {
+      var v = parseInt(hex.substr(1 + i * 2, 2), 16) / 255;
+      return sum + k * (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    }, 0);
+    return lum > 0.18 ? '#000008' : '#ffffff';
   }
 
   function lightAt(hour) {
@@ -186,6 +202,7 @@
     scene.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     scene.innerHTML =
       '<defs>' +
+        '<radialGradient id="gold" cx=".5" cy="0" r=".5" gradientTransform="scale(1 2)"><stop offset=".25" stop-color="#ffd27a"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>' +
         '<linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="' + (crestLine + amp) + '">' +
           '<stop class="c-top" offset="' + ((textEnd - 10) / (crestLine + amp)).toFixed(3) + '"/><stop class="c-hor" offset="1"/></linearGradient>' +
         '<radialGradient id="glow"><stop class="c-sun" offset="0" stop-opacity=".6"/><stop class="c-sun" offset="1" stop-opacity="0"/></radialGradient>' +
@@ -212,6 +229,14 @@
     return '<path fill="' + fill + '" d="' + toPath([[0, h]].concat(outline(r, w, h, h * 0.92, 3), [[w, h]])) + 'Z"/>';
   }
 
+  /* What appears on a peak when its tool is pointed at: gold light and a flag */
+  function summit(r, p, j, w, h) {
+    var pts = outline(r, w, h, h * 0.92, 2).filter(function (q) { return Math.abs(q[0] / w - p.x) < p.w * 1.1; });
+    var top = pts.reduce(function (a, b) { return b[1] < a[1] ? b : a; }), f = h < 60 ? 0.7 : 1;
+    return '<g class="summit" data-j="' + j + '"><path fill="url(#gold)" d="' + toPath([[pts[0][0], h]].concat(pts, [[pts[pts.length - 1][0], h]])) + 'Z"/>' +
+      '<g transform="translate(' + top[0].toFixed(1) + ' ' + top[1].toFixed(1) + ') scale(' + f + ')"><path class="flag" d="M0 2V-21M0-20.5 14-15.5 0-10.5"/></g></g>';
+  }
+
   function drawRows() {
     ranges.forEach(function (r, i) {
       if (!r.svg) {
@@ -220,7 +245,7 @@
         r.el.querySelector('.terrain').prepend(r.svg);
       }
       var w = r.svg.clientWidth, h = r.svg.clientHeight;
-      r.svg.innerHTML = ridgeSvg(r, w, h, 'var(--r' + i + ')');
+      r.svg.innerHTML = ridgeSvg(r, w, h, 'var(--r' + i + ')') + r.peaks.map(function (p, j) { return summit(r, p, j, w, h); }).join('');
       r.items.forEach(function (li, j) {
         var p = r.peaks[j], top = 0;
         for (var t = p.x - p.w * 0.5; t < p.x + p.w * 0.5; t += 0.002) top = Math.max(top, height(r, t));
@@ -243,7 +268,9 @@
     root.style.setProperty('--near', c.near);
     root.style.setProperty('--sky', c.top);
     ranges.forEach(function (r, i) {
-      root.style.setProperty('--r' + i, mix(c.far, c.near, Math.pow(i / Math.max(1, N - 1), 0.85)));
+      var fill = mix(c.far, c.near, Math.pow(i / Math.max(1, N - 1), 0.85));
+      root.style.setProperty('--r' + i, fill);
+      root.style.setProperty('--on' + i, inkOn(fill));
     });
     root.dataset.ground = hour >= 6 && hour < 20 ? 'day' : 'night';
     document.querySelector('meta[name="theme-color"]').content = c.top;
@@ -263,7 +290,10 @@
       el.setAttribute('d', shadePath(ranges[i], g.lines[i], g.W, g.amp * (1 - 0.3 * i / N), sx));
     });
 
-    $('signoff').textContent = SIGNOFF.filter(function (s) { return s[0] <= hour; }).pop()[1];
+    var line = SIGNOFF.filter(function (s) { return s[0] <= hour; }).pop();
+    $('signoff').textContent = line[1];
+    $('signicon').innerHTML = ICON[line[2]];
+    root.dataset.sky = day ? 'sun' : 'moon';
 
     var mins = Math.round(hour * 60);
     var label = String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
@@ -296,10 +326,40 @@
   });
   setInterval(function () { if (following) { hour = localHour(); paint(); } }, 60000);
 
+  /* Point at a tool, or at its peak, to plant a flag on it */
+  ranges.forEach(function (r) {
+    var plant = function (j) {
+      r.items.forEach(function (li, k) { li.classList.toggle('on', k === j); });
+      r.svg.querySelectorAll('.summit').forEach(function (g, k) { g.classList.toggle('on', k === j); });
+    };
+    r.el.addEventListener('pointerover', function (e) {
+      var g = e.target.closest('.summit'), li = e.target.closest('li');
+      plant(g ? +g.dataset.j : li ? r.items.indexOf(li) : -1);
+    });
+    r.el.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') plant(-1); });
+  });
+
   /* Point at a ridge to name it, click to find it in the list */
+  var picked = -1;
   function select(i) {
     scene.querySelectorAll('.ridge').forEach(function (el, k) { el.classList.toggle('on', k === i); });
-    caption.textContent = i < 0 ? captionText : ranges[i].name + ': ' + ranges[i].tools.join(', ');
+    if (i === picked) return;
+    picked = i;
+    caption.classList.toggle('picked', i >= 0);
+    caption.textContent = i < 0 ? captionText : '';
+    if (i < 0) return;
+
+    var add = function (parent, tag, text) {
+      var el = document.createElement(tag);
+      el.textContent = text;
+      return parent.appendChild(el);
+    };
+    caption.style.setProperty('--fill', 'var(--r' + i + ')');
+    caption.style.setProperty('--on', 'var(--on' + i + ')');
+    caption.appendChild(ranges[i].el.querySelector('h3 svg').cloneNode(true));
+    add(caption, 'strong', ranges[i].name);
+    var tags = add(caption, 'span', '');
+    ranges[i].tools.forEach(function (tool, k) { add(tags, 'i', tool).style.setProperty('--k', k); });
   }
   function ridgeOf(e) { var el = e.target.closest('.ridge'); return el ? +el.dataset.i : -1; }
   scene.addEventListener('pointermove', function (e) { select(ridgeOf(e)); });
